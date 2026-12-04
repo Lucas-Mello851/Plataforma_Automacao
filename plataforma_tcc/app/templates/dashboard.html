@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% set active = 'dashboard' %}
+{% block title %}Dashboard Analítico · Plataforma RPA & Telemetria{% endblock %}
+{% block pagetitle %}Dashboard Analítico — Monitoramento de Execuções{% endblock %}
+{% block topaction %}<a class="btn-export" href="/export/executions.csv">Exportar CSV</a>{% endblock %}
+{% block content %}
+
+<section class="kpis" aria-label="Indicadores">
+  <div class="kpi">
+    <div><span class="label">Total de Execuções:</span><span class="value">{{ metrics.total }}</span>
+      <span class="sub">{{ metrics.by_mode.simulated }} simuladas · {{ metrics.by_mode.real }} reais</span></div>
+  </div>
+  <div class="kpi">
+    <div><span class="label">Taxa de Sucesso:</span><span class="value">{{ metrics.success_rate | rate }}</span>
+      <span class="sub">Falhas: {{ metrics.failure }} · {{ metrics.expected_rate | rate }} dentro do esperado</span></div>
+  </div>
+  <div class="kpi">
+    <div><span class="label">Taxa de Verificação:</span><span class="value">{{ metrics.verification_rate | rate }}</span>
+      <span class="sub">{{ metrics.verified }} com saída confirmada</span></div>
+  </div>
+  <div class="kpi">
+    <div><span class="label">Tempo Médio:</span><span class="value">{{ metrics.avg_duration | secs }}</span>
+      <span class="sub">mediana {{ metrics.duration.median | secs }}</span></div>
+  </div>
+</section>
+
+<div class="split">
+  <section class="card chart-card">
+    <h2>Duração de Execução por Tentativa</h2>
+    {% if chart %}
+    <ul class="hbars" aria-label="Duração por execução">
+      {% for e in chart %}
+      <li>
+        <a class="hb-label" href="/executions/{{ e.id }}">Ex-{{ e.id }}</a>
+        <span class="hb-track"><span class="hb-fill {{ 'fail' if e.status == 'FAILURE' else '' }}"
+          style="width: {{ (e.duration_seconds / max_duration * 100) | round(1) }}%"></span></span>
+        <span class="hb-value">{{ e.duration_seconds | secs }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="hb-axis" aria-hidden="true">
+      <span>0 s</span><span>{{ (max_duration / 2) | secs }}</span><span>{{ max_duration | secs }}</span>
+    </div>
+    {% else %}
+    <p class="empty">Nenhuma execução ainda. Abra a tela de <a href="/processes">processos</a> e execute um fluxo.</p>
+    {% endif %}
+  </section>
+
+  <aside class="card reco" aria-label="Recomendação operacional">
+    <h2>Recomendação Operacional (Heurística)</h2>
+    <p>{{ metrics.recommendation }}</p>
+    <p class="note">Regras condicionais simples. Não usa inteligência artificial.</p>
+  </aside>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Histórico Recente de Execuções</h2>
+    <a href="/executions">ver todas</a>
+  </div>
+  {% if recent %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>ID</th><th>Processo</th><th>Modo (Real/Simulado)</th><th>Status (SUCCESS/FAILURE)</th><th>Verificado (Sim/Não)</th><th>Duração</th><th>Data/Hora</th></tr></thead>
+    <tbody>
+    {% for e in recent %}
+      <tr>
+        <td><a href="/executions/{{ e.id }}">Ex-{{ e.id }}</a></td>
+        <td>{{ e.process.name }}</td>
+        <td>{{ e.mode | mode_label }}</td>
+        <td><span class="st {{ e.status | lower }}">{{ e.status }}</span></td>
+        <td>{{ 'Sim' if e.verified else 'Não' }}</td>
+        <td class="num">{{ e.duration_seconds | secs }}</td>
+        <td class="num">{{ e.started_at | stamp }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">Nenhuma execução ainda.</p>
+  {% endif %}
+</section>
+{% endblock %}

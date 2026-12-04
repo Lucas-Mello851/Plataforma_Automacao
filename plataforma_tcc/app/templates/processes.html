@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% set active = 'processes' %}
+{% block title %}Gestão de Processos · Plataforma RPA & Telemetria{% endblock %}
+{% block pagetitle %}Plataforma RPA &amp; Telemetria — Gestão de Processos{% endblock %}
+{% block content %}
+
+<section class="card">
+  <h2>Processos Cadastrados</h2>
+  {% if rows %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Nome do Processo</th><th>Arquivo JSON de Fluxo</th><th>Status</th><th>Ações</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><strong>{{ r.process.name }}</strong>{% if r.process.description %}<br><span class="note">{{ r.process.description }}</span>{% endif %}</td>
+        <td><code>{{ r.process.workflow_file }}</code>{% if not r.exists %} <span class="badge failure">ausente</span>{% endif %}</td>
+        <td>{% if r.process.active %}<span class="badge success">Ativo</span>{% else %}<span class="badge">Inativo</span>{% endif %}</td>
+        <td class="actions">
+          <button type="button" class="btn-ghost" data-run data-process="{{ r.process.id }}" data-mode="simulated" {% if not r.process.active %}disabled{% endif %}>Executar Simulação</button>
+          <button type="button" class="btn-ghost" data-run data-process="{{ r.process.id }}" data-mode="real" {% if not r.process.active %}disabled{% endif %}>Executar Modo Real</button>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="note">O modo real controla o teclado e o mouse da máquina onde o servidor roda. Não mexa neles durante a execução.</p>
+  {% else %}
+  <p class="empty">Nenhum processo cadastrado.</p>
+  {% endif %}
+</section>
+
+<section class="card live" aria-labelledby="live-title">
+  <h2 id="live-title">Registro de Execução em Tempo Real</h2>
+  <div class="livebox" id="live">
+    <ol id="live-lines" aria-live="polite">
+      {% if log %}{% for ln in log.lines %}<li class="{{ ln.state }}{{ ' verified' if ln.tag == 'VERIFIED' else '' }}">{{ ln.text }}</li>{% endfor %}{% endif %}
+    </ol>
+    <p id="live-status" class="note">
+      {% if not log %}Nenhuma execução ainda. Use os botões acima.
+      {% else %}Execução #{{ log.execution_id }}: {{ 'em andamento…' if log.running else ('concluída e verificada.' if log.verified else 'terminou com falha.') }}{% endif %}
+    </p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Executar com opções</h2>
+  <form method="post" action="/executions/run" class="grid-form">
+    <label>Processo
+      <select name="process_id" required>
+        {% for r in rows if r.process.active %}<option value="{{ r.process.id }}">{{ r.process.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Modo
+      <select name="mode">
+        <option value="simulated">Simulado (sem acionar a interface)</option>
+        <option value="real">Real (PyAutoGUI)</option>
+      </select>
+    </label>
+    <label>Cenário
+      <select name="scenario">
+        <option value="normal">Dados válidos</option>
+        <option value="campo_vazio">Falha controlada: documento vazio</option>
+      </select>
+    </label>
+    <label>Rótulo do conjunto (opcional)
+      <input type="text" name="dataset_label" maxlength="80" placeholder="ex.: experimento_real_01">
+    </label>
+    <button type="submit">Executar</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Cadastrar processo</h2>
+  <form method="post" action="/processes" class="grid-form">
+    <label>Nome
+      <input type="text" name="name" required minlength="3" maxlength="120">
+    </label>
+    <label><span>Arquivo de fluxo (dentro de <code>workflows/</code>)</span>
+      <input type="text" name="workflow_file" required placeholder="fluxo_cadastro_clientes.json">
+    </label>
+    <label class="wide">Descrição
+      <input type="text" name="description" maxlength="2000">
+    </label>
+    <button type="submit">Cadastrar</button>
+  </form>
+  <p class="note">O fluxo só é lido e validado na hora da execução. Se o arquivo não existir, a execução termina como falha registrada.</p>
+</section>
+
+<script>
+(function () {
+  var list = document.getElementById("live-lines");
+  var status = document.getElementById("live-status");
+  var buttons = document.querySelectorAll("[data-run]");
+  var timer = null;
+
+  function setBusy(busy) {
+    buttons.forEach(function (b) { b.disabled = busy || b.hasAttribute("data-inactive"); });
+  }
+  function render(d) {
+    list.innerHTML = "";
+    d.lines.forEach(function (l) {
+      var li = document.createElement("li");
+      li.className = l.state + (l.tag === "VERIFIED" ? " verified" : "");
+      li.textContent = l.text;
+      list.appendChild(li);
+    });
+    status.textContent = "Execução #" + d.execution_id + ": " +
+      (d.running ? "em andamento…" : (d.verified ? "concluída e verificada." : "terminou com falha."));
+  }
+  function poll(id) {
+    fetch("/api/executions/" + id + "/log").then(function (r) { return r.json(); }).then(function (d) {
+      render(d);
+      if (d.running) { timer = setTimeout(function () { poll(id); }, 350); }
+      else { setBusy(false); }
+    }).catch(function () { status.textContent = "Perda de contato com o servidor."; setBusy(false); });
+  }
+  buttons.forEach(function (b) {
+    if (b.disabled) { b.setAttribute("data-inactive", ""); }
+    b.addEventListener("click", function () {
+      setBusy(true);
+      list.innerHTML = "";
+      status.textContent = "Iniciando…";
+      fetch("/api/executions/async", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ process_id: Number(b.dataset.process), mode: b.dataset.mode })
+      }).then(function (r) {
+        return r.json().then(function (body) { return { ok: r.ok, body: body }; });
+      }).then(function (res) {
+        if (!res.ok) { status.textContent = res.body.detail || "Não foi possível iniciar."; setBusy(false); return; }
+        poll(res.body.execution_id);
+      }).catch(function () { status.textContent = "Não foi possível falar com o servidor."; setBusy(false); });
+    });
+  });
+  var running = {{ 'true' if log and log.running else 'false' }};
+  {% if log %}if (running) { setBusy(true); poll({{ log.execution_id }}); }{% endif %}
+})();
+</script>
+{% endblock %}

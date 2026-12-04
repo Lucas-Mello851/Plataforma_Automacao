@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal Cadastro Municipal Demo</title>
+<style>
+  :root { --bg:#eef2f5; --card:#fff; --ink:#1b2a38; --muted:#5d6b78; --line:#cfd8df;
+          --brand:#0b5d57; --ok:#146c43; --okbg:#e0f3ea; --err:#a1261b; --errbg:#fbe9e7; --warn:#6b4e00; --warnbg:#fff3cd; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--brand); color:#fff; padding:14px 24px; display:flex; justify-content:space-between; align-items:center; }
+  header strong { font-size:18px; letter-spacing:.02em; }
+  header span { font-size:12px; opacity:.85; }
+  .demo { background:var(--warnbg); color:var(--warn); text-align:center; font-size:12px; padding:5px; }
+  main { max-width:640px; margin:22px auto; padding:0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:22px 24px; }
+  h1 { font-size:19px; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 18px; font-size:13px; }
+  label { display:block; font-weight:600; margin:14px 0 4px; font-size:13px; }
+  input { width:100%; font:inherit; padding:9px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  input:focus { outline:2px solid var(--brand); outline-offset:1px; }
+  input.invalid { border-color:var(--err); background:var(--errbg); }
+  .msg { color:var(--err); font-size:12px; min-height:16px; margin-top:3px; }
+  .actions { display:flex; align-items:center; gap:14px; margin-top:20px; }
+  button { font:inherit; font-weight:600; background:var(--brand); color:#fff; border:0; border-radius:6px; padding:10px 22px; cursor:pointer; }
+  button[disabled] { opacity:.55; cursor:wait; }
+  #status { font-size:13px; }
+  .banner { margin-top:16px; padding:10px 14px; border-radius:6px; font-size:14px; display:none; }
+  .banner.ok { display:block; background:var(--okbg); color:var(--ok); }
+  .banner.err { display:block; background:var(--errbg); color:var(--err); }
+  .spin { display:inline-block; width:12px; height:12px; border:2px solid var(--line); border-top-color:var(--brand); border-radius:50%; animation:r .7s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes r { to { transform:rotate(360deg); } }
+  footer { text-align:center; color:var(--muted); font-size:12px; margin:18px 0; }
+</style>
+</head>
+<body>
+<header><strong>Portal Cadastro Municipal Demo</strong><span>Serviço fictício de teste</span></header>
+<div class="demo">Ambiente de demonstração acadêmica. Marca e dados fictícios; nenhuma relação com órgão real.</div>
+<main>
+  <div class="card">
+    <h1>Novo cadastro de cidadão</h1>
+    <p class="sub">Preencha os dados e confirme. Todos os campos são obrigatórios.</p>
+    <form id="form" autocomplete="off" novalidate>
+      <label for="nome">Nome completo</label>
+      <input id="nome" name="nome" type="text" autofocus>
+      <div class="msg" id="msg-nome"></div>
+
+      <label for="email">E-mail</label>
+      <input id="email" name="email" type="text">
+      <div class="msg" id="msg-email"></div>
+
+      <label for="documento">Documento</label>
+      <input id="documento" name="documento" type="text">
+      <div class="msg" id="msg-documento"></div>
+
+      <div class="actions">
+        <button type="submit" id="confirmar">Confirmar cadastro</button>
+        <span id="status"></span>
+      </div>
+    </form>
+    <div class="banner" id="banner" role="status"></div>
+  </div>
+</main>
+<footer>Portal Cadastro Municipal Demo · uso exclusivo em testes</footer>
+
+<script>
+const FIELDS = ["nome", "email", "documento"];
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+let busy = false;
+
+function check(name) {
+  const el = document.getElementById(name), v = el.value.trim();
+  let msg = "";
+  if (!v) msg = "Campo obrigatório.";
+  else if (name === "email" && !EMAIL.test(v)) msg = "E-mail inválido.";
+  else if (name === "nome" && v.length < 3) msg = "Informe o nome completo.";
+  el.classList.toggle("invalid", !!msg);
+  document.getElementById("msg-" + name).textContent = msg;
+  return !msg;
+}
+FIELDS.forEach(n => {
+  const el = document.getElementById(n);
+  el.addEventListener("blur", () => check(n));                       // validação dinâmica
+  el.addEventListener("input", () => { if (el.classList.contains("invalid")) check(n); });
+});
+
+function banner(kind, text) {
+  const b = document.getElementById("banner");
+  b.className = "banner " + kind; b.textContent = text;
+}
+
+document.getElementById("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (busy) return;                                                  // evita envio duplicado
+  const ok = FIELDS.map(check).every(Boolean);
+  if (!ok) { banner("err", "Corrija os campos destacados."); return; }
+  busy = true;
+  document.getElementById("confirmar").disabled = true;
+  document.getElementById("status").innerHTML = '<span class="spin"></span>Processando…';
+  banner("", ""); document.getElementById("banner").style.display = "none";
+  const body = {}; FIELDS.forEach(n => body[n] = document.getElementById(n).value.trim());
+  try {
+    const r = await fetch("/save", { method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(body) });
+    const data = await r.json();
+    if (r.ok && data.ok) {
+      banner("ok", "Cadastro concluído. Protocolo " + data.protocolo + ".");
+      FIELDS.forEach(n => { const el = document.getElementById(n); el.value = ""; el.classList.remove("invalid"); document.getElementById("msg-" + n).textContent = ""; });
+      document.getElementById("nome").focus();
+    } else {
+      banner("err", "Não foi possível concluir: " + Object.values(data.errors || {}).join(" "));
+    }
+  } catch (e) {
+    banner("err", "Falha de comunicação com o serviço.");
+  } finally {
+    busy = false;
+    document.getElementById("confirmar").disabled = false;
+    document.getElementById("status").textContent = "";
+  }
+});
+
+// Informa ao servidor onde cada campo está na tela, para a automação saber onde clicar.
+let lastLayout = "";
+function reportLayout() {
+  const dpr = window.devicePixelRatio || 1;
+  const border = (window.outerWidth - window.innerWidth) / 2;
+  const top = window.outerHeight - window.innerHeight - border;
+  const fields = {};
+  FIELDS.forEach(n => {
+    const r = document.getElementById(n).getBoundingClientRect();
+    fields[n] = {
+      x: Math.round((window.screenX + border + r.left + r.width / 2) * dpr),
+      y: Math.round((window.screenY + top + r.top + r.height / 2) * dpr)
+    };
+  });
+  const payload = JSON.stringify({ ready: true, fields, window: { x: window.screenX, y: window.screenY, width: window.outerWidth, height: window.outerHeight, dpr } });
+  if (payload === lastLayout) return;
+  lastLayout = payload;
+  fetch("/layout", { method: "POST", headers: {"content-type": "application/json"}, body: payload }).catch(() => { lastLayout = ""; });
+}
+window.addEventListener("load", () => { document.getElementById("nome").focus(); reportLayout(); setInterval(reportLayout, 400); });
+</script>
+</body>
+</html>

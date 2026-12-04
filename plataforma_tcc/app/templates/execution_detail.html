@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% set active = 'executions' %}
+{% block title %}Execução #{{ e.id }} · Plataforma RPA & Telemetria{% endblock %}
+{% block pagetitle %}Plataforma RPA &amp; Telemetria — Execução{% endblock %}
+{% block content %}
+<p><a href="/executions">← todas as execuções</a></p>
+<h1>Execução #{{ e.id }}
+  <span class="badge {{ e.status | lower }}">{{ e.status | status_label }}</span>
+  {% if e.verified %}<span class="badge success">verificada</span>{% endif %}
+</h1>
+
+{% if e.error_message %}<div class="flash erro" role="alert"><strong>Falha:</strong> {{ e.error_message }}</div>{% endif %}
+{% if e.validation_message %}<div class="flash ok"><strong>Verificação:</strong> {{ e.validation_message }}</div>{% endif %}
+
+<section class="card">
+  <h2>Resumo</h2>
+  <dl class="facts">
+    <div><dt>Processo</dt><dd>{{ e.process.name }}</dd></div>
+    <div><dt>Modo</dt><dd>{{ e.mode | mode_label }}</dd></div>
+    <div><dt>Conjunto</dt><dd>{{ e.dataset_label or '—' }}</dd></div>
+    <div><dt>Resultado esperado</dt><dd>{{ 'sucesso' if e.expected_outcome == 'success' else 'falha controlada' }}
+      {% if e.matched_expectation is not none %}· {{ 'atendido' if e.matched_expectation else 'não atendido' }}{% endif %}</dd></div>
+    <div><dt>Classificação</dt><dd><code>{{ e.result_type or '—' }}</code></dd></div>
+    <div><dt>Duração</dt><dd>{{ e.duration_seconds | secs }}</dd></div>
+    <div><dt>Início (UTC)</dt><dd>{{ e.started_at | dt }}</dd></div>
+    <div><dt>Fim (UTC)</dt><dd>{{ e.finished_at | dt }}</dd></div>
+    <div><dt>Evidência</dt><dd><code>{{ e.evidence_path or '—' }}</code></dd></div>
+  </dl>
+</section>
+
+<section class="card">
+  <h2>Dados de entrada (fictícios)</h2>
+  {% set data = e.input_dict %}
+  {% if data %}
+  <table>
+    <tbody>{% for k, v in data.items() %}<tr><th scope="row">{{ k }}</th><td>{{ v if v != '' else '(vazio)' }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="empty">Sem dados.</p>{% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Eventos por etapa</h2>
+    <a href="/export/events.csv{% if e.dataset_label %}?dataset_label={{ e.dataset_label | urlencode }}{% endif %}">exportar eventos</a>
+  </div>
+  {% if e.events %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Ordem</th><th>Ação</th><th>Categoria</th><th>Status</th><th>Duração</th><th>Detalhes</th></tr></thead>
+    <tbody>
+    {% for ev in e.events %}
+      <tr>
+        <td class="num">{{ ev.step_order }}</td>
+        <td><code>{{ ev.action }}</code></td>
+        <td>{{ ev.category }}</td>
+        <td><span class="badge {{ ev.status | lower }}">{{ ev.status | status_label }}</span></td>
+        <td class="num">{{ ev.duration_seconds | secs }}</td>
+        <td>{{ ev.details }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">Nenhum evento registrado.</p>{% endif %}
+</section>
+{% endblock %}

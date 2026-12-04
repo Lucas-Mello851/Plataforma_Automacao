@@ -1,0 +1,18 @@
+{
+  "name": "fluxo_cadastro_portal_web",
+  "description": "Extensão: cadastro no portal web fictício (navegador), com verificação do CSV gravado pelo portal.",
+  "target": "web_portal",
+  "fields": ["nome", "email", "documento"],
+  "steps": [
+    {"action": "open_app"},
+    {"action": "wait", "seconds": 0.8},
+    {"action": "focus_field", "field": "nome"},
+    {"action": "type_field", "field": "nome"},
+    {"action": "press_key", "key": "tab"},
+    {"action": "type_field", "field": "email"},
+    {"action": "press_key", "key": "tab"},
+    {"action": "type_field", "field": "documento"},
+    {"action": "confirm"},
+    {"action": "verify_output", "timeout": 8}
+  ]
+}

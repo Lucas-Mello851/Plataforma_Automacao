@@ -1,0 +1,24 @@
+# ambiente virtual
+.venv/
+venv/
+
+# cache do Python e dos testes
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# cobertura
+.coverage
+htmlcov/
+
+# arquivos gerados quando roda (banco, CSVs, experimento)
+data/
+
+# resultado do validar_windows.bat
+relatorio_validacao/
+
+# editor e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

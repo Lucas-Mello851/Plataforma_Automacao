@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% set active = 'executions' %}
+{% block title %}Execuções · Plataforma RPA & Telemetria{% endblock %}
+{% block pagetitle %}Plataforma RPA &amp; Telemetria — Execuções{% endblock %}
+{% block content %}
+<h1>Execuções</h1>
+
+<section class="card">
+  <form method="get" action="/executions" class="grid-form filters">
+    <label>Modo
+      <select name="mode">
+        <option value="">todos</option>
+        <option value="simulated" {{ 'selected' if filters.mode == 'simulated' }}>Simulado</option>
+        <option value="real" {{ 'selected' if filters.mode == 'real' }}>Real</option>
+      </select>
+    </label>
+    <label>Status
+      <select name="status">
+        <option value="">todos</option>
+        <option value="SUCCESS" {{ 'selected' if filters.status == 'SUCCESS' }}>Sucesso</option>
+        <option value="FAILURE" {{ 'selected' if filters.status == 'FAILURE' }}>Falha</option>
+        <option value="RUNNING" {{ 'selected' if filters.status == 'RUNNING' }}>Em execução</option>
+      </select>
+    </label>
+    <label>Conjunto
+      <select name="dataset_label">
+        <option value="">todos</option>
+        {% for l in labels %}<option value="{{ l }}" {{ 'selected' if filters.dataset_label == l }}>{{ l }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit">Filtrar</button>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>{{ total }} execução(ões)</h2>
+    <a href="/export/executions.csv{% if filters.dataset_label %}?dataset_label={{ filters.dataset_label | urlencode }}{% endif %}">exportar CSV</a>
+  </div>
+  {% if items %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>#</th><th>Processo</th><th>Modo</th><th>Conjunto</th><th>Status</th><th>Resultado</th><th>Verificada</th><th>Duração</th><th>Início (UTC)</th></tr></thead>
+    <tbody>
+    {% for e in items %}
+      <tr>
+        <td><a href="/executions/{{ e.id }}">{{ e.id }}</a></td>
+        <td>{{ e.process.name }}</td>
+        <td>{{ e.mode | mode_label }}</td>
+        <td>{{ e.dataset_label or '—' }}</td>
+        <td><span class="badge {{ e.status | lower }}">{{ e.status | status_label }}</span></td>
+        <td><code>{{ e.result_type or '—' }}</code></td>
+        <td>{{ 'Sim' if e.verified else 'Não' }}</td>
+        <td class="num">{{ e.duration_seconds | secs }}</td>
+        <td>{{ e.started_at | dt }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <nav class="pager" aria-label="Paginação">
+    {% if page > 1 %}<a href="/executions?{{ query ~ '&' if query }}page={{ page - 1 }}">← anterior</a>{% else %}<span></span>{% endif %}
+    <span>página {{ page }} de {{ pages }}</span>
+    {% if page < pages %}<a href="/executions?{{ query ~ '&' if query }}page={{ page + 1 }}">próxima →</a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% else %}
+  <p class="empty">Nenhuma execução encontrada com esses filtros.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,17 @@
+{
+  "name": "fluxo_cadastro_clientes",
+  "description": "Cadastro de cliente na interface Tkinter controlada, com verificação do CSV de saída.",
+  "fields": ["nome", "email", "documento"],
+  "steps": [
+    {"action": "open_app"},
+    {"action": "wait", "seconds": 0.8},
+    {"action": "focus_field", "field": "nome"},
+    {"action": "type_field", "field": "nome"},
+    {"action": "press_key", "key": "tab"},
+    {"action": "type_field", "field": "email"},
+    {"action": "press_key", "key": "tab"},
+    {"action": "type_field", "field": "documento"},
+    {"action": "confirm"},
+    {"action": "verify_output", "timeout": 5}
+  ]
+}

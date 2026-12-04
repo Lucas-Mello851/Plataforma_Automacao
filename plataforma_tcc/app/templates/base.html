@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Plataforma RPA & Telemetria{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <h1 class="brand">{% block pagetitle %}Plataforma RPA &amp; Telemetria{% endblock %}</h1>
+      <div class="topbar-right">
+        <nav aria-label="Navegação principal">
+          <a href="/" {% if active == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+          <a href="/processes" {% if active == 'processes' %}aria-current="page"{% endif %}>Processos</a>
+          <a href="/executions" {% if active == 'executions' %}aria-current="page"{% endif %}>Execuções</a>
+          <a href="/docs">API</a>
+        </nav>
+        {% block topaction %}{% endblock %}
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    {% if msg %}<div class="flash {{ kind }}" role="status">{{ msg }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="wrap foot">
+    Protótipo acadêmico para ambiente controlado. Sem autenticação: use apenas em rede local.
+  </footer>
+</body>
+</html>
